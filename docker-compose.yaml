@@ -1,46 +1,60 @@
 version: '3.8'
 
 services:
-  # 1. WAF Service (Frontnet)
   waf-nginx-crs:
-    build: 
+    build:
       context: ./waf-nginx-crs
       dockerfile: Dockerfile
     container_name: waf_crs_front
-    # **สำคัญ:** แมปพอร์ต 80 ของ Host ไปยังพอร์ต 8080 ภายใน WAF Container
     ports:
-      - "8088:8080" 
+      - "8088:8080"
     networks:
       - frontnet
       - backnet
     depends_on:
-      - web-server 
+      - web-server
 
-  # 2. Web Server Service (Backnet)
   web-server:
-    build: 
+    build:
       context: ./web-server
       dockerfile: Dockerfile
     container_name: student_web_server
-    # ไม่เปิดเผยพอร์ต 80 ออกสู่ Host โดยตรง
     networks:
       - backnet
+    expose:
+      - "9000"
     depends_on:
-      - db-server
+      db-server:
+        condition: service_healthy
 
-  # 3. DB Server Service (Backnet)
   db-server:
-    image: mysql:latest
+    image: mysql:8.0
     container_name: student_db_server
     environment:
       MYSQL_ROOT_PASSWORD: securepassword
       MYSQL_DATABASE: studentdb
+      MYSQL_USER: student
+      MYSQL_PASSWORD: studentpass
+    # ใช้ init.sql จาก ./web-server/init.sql ตามโครงสร้างของคุณ
+    volumes:
+      - ./web-server/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - db_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
     networks:
       - backnet
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
-# การกำหนด Networks ตามสถาปัตยกรรม Frontnet/Backnet
+volumes:
+  db_data:
+
 networks:
   frontnet:
-    driver: bridge 
+    driver: bridge
   backnet:
     driver: bridge

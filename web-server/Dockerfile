@@ -1,17 +1,14 @@
-# web-server/Dockerfile
+FROM php:7.4-fpm-alpine
 
-# ใช้ Alpine Linux ที่มี Nginx เป็น Base Image
-FROM nginx:stable-alpine
+# ติดตั้งส่วนขยาย MySQL (mysqli) และเครื่องมือพื้นฐานที่จำเป็น (เช่น ping/shell_exec)
+RUN apk add --no-cache mariadb-client
+RUN docker-php-ext-install mysqli pdo pdo_mysql
 
-# ลบไฟล์ default html ของ Nginx
-RUN rm -rf /usr/share/nginx/html/*
+# คัดลอกโค้ด Web App เข้าไป
+COPY index.php /var/www/html/index.php
+COPY init.sql /docker-entrypoint-initdb.d/init.sql
 
-# คัดลอกโค้ดเว็บจาก local directory ไปยัง Nginx webroot
-# ในการใช้งานจริง โค้ดเว็บของ นศ. จะถูกวางไว้ใน web-server/
-COPY . /usr/share/nginx/html/
+# คำสั่งเริ่มต้น: ให้รันเฉพาะ PHP-FPM เท่านั้น (พอร์ต 9000)
+CMD ["php-fpm"] 
 
-# เปิดเผยพอร์ต 80
-EXPOSE 80
-
-# สั่งให้ Nginx ทำงาน (เป็น default command ของ base image อยู่แล้ว)
-# CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 9000
